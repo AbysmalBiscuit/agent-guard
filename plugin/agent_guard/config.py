@@ -104,6 +104,9 @@ class Settings:
         # denied agent's operator can reach without editing a script:
         # AGENT_GUARD_TOOL_CHECKS=0 for one run.
         self.tool_checks = _bool(g("tool_checks"), True)
+        # A host that reviews the branch itself turns off the Stop audit alone:
+        # AGENT_GUARD_CHANGESET=0 in its environment.
+        self.changeset = _bool(g("changeset"), True)
         self.use_fallow = _bool(g("fallow"), True)
         self.fallow_timeout = _float(g("fallow_timeout"), 45.0)
         # A full checkout of the base revision is slow and large, so a tree whose

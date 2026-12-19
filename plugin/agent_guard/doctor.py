@@ -59,6 +59,7 @@ def doctor(cwd):
         print(f"  {tool:<10} : {shutil.which(tool) or 'not installed'}")
     print()
     print(f"  tool_checks      : {'on' if settings.tool_checks else 'off'}")
+    print(f"  changeset        : {'on' if settings.changeset else 'off'}")
     print("  mandatory checks : always on; no config key or root reaches them")
     if pinned_binary("ast-grep") is None:
         print("  ast-grep missing -> per-file rules skipped (checks/ still run)")

@@ -61,6 +61,11 @@ max_blocks = 2
 # when one of them misfires and starts refusing real work.
 tool_checks = true
 
+# The changeset audit on Stop/SubagentStop. false turns it off where a host
+# reviews the branch itself. The other layers and the hand-run audit command
+# still run. true does not turn it on in a tree that has not opted in.
+changeset = true
+
 # Cross-file analysis via fallow on Stop/SubagentStop. false for per-file only.
 fallow = true
 fallow_timeout = 45
