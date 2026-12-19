@@ -8,7 +8,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import time
@@ -30,6 +29,7 @@ from .process import (
     run_bytes,
     succeeds,
 )
+from .scratch import BASE_COPY, JSCPD_REPORT, ScratchFolder
 from .tools import pinned_binary
 
 
@@ -741,11 +741,12 @@ def find_jscpd(changeset, slot):
     if not pattern:
         return AnalysisResult()
     cross = jscpd_cross_formats(suffixes)
+    started = time.monotonic()
     try:
-        STATE_DIR.mkdir(parents=True, exist_ok=True)
-        out_dir = Path(tempfile.mkdtemp(prefix="jscpd-", dir=STATE_DIR))
+        scratch = ScratchFolder(JSCPD_REPORT)
     except OSError:
         return AnalysisResult()
+    out_dir = scratch.path
     report = out_dir / "jscpd-report.json"
     argv = [
         *cmd,
@@ -769,12 +770,13 @@ def find_jscpd(changeset, slot):
         argv.extend(["--cross-formats", cross])
     argv.append(".")
     # The tree root keeps an unchanged original visible to a clone of a new file.
-    run_external("jscpd", argv, timeout, cwd)
+    left = max(timeout - (time.monotonic() - started), 1)
+    run_external("jscpd", argv, left, cwd)
     try:
         data = json.loads(report.read_text(encoding="utf-8")) if report.is_file() else None
     except (OSError, ValueError):
         data = None
-    shutil.rmtree(out_dir, ignore_errors=True)
+    scratch.close()
     if not data:
         return AnalysisResult()
     return AnalysisResult(
@@ -1264,7 +1266,7 @@ class Changeset:
         self.budget_started = budget_started
         self.budget = budget
         self._files = _split_diff(diff_text, changed)
-        self._base_parent = None
+        self._base_folder = None
         self._base_miss = False
 
     def diff_for(self, rel):
@@ -1283,26 +1285,25 @@ class Changeset:
         """The one base copy, named like the tree, or "" when it did not finish."""
         if self._base_miss:
             return ""
-        if self._base_parent is None:
+        if self._base_folder is None:
             try:
-                STATE_DIR.mkdir(parents=True, exist_ok=True)
-                parent = Path(tempfile.mkdtemp(prefix="changeset-base-", dir=STATE_DIR))
-                dest = parent / self.cwd.name
+                self._base_folder = ScratchFolder(BASE_COPY)
+                dest = self._base_folder.path / self.cwd.name
                 dest.mkdir()
             except OSError:
                 self._base_miss = True
+                self.close()
                 return ""
-            self._base_parent = parent
             if not _extract_base(self.base, self.cwd, dest, deadline):
                 self._base_miss = True
                 self.close()
                 return ""
-        return str(self._base_parent / self.cwd.name)
+        return str(self._base_folder.path / self.cwd.name)
 
     def close(self):
-        if self._base_parent is not None:
-            shutil.rmtree(self._base_parent, ignore_errors=True)
-            self._base_parent = None
+        if self._base_folder is not None:
+            self._base_folder.close()
+            self._base_folder = None
 
 
 def _header_for(rel):
@@ -1529,6 +1530,17 @@ def _check_inputs(roots):
     return digest.hexdigest()
 
 
+def _has_checks(roots):
+    return any((root / "changeset_checks").is_dir() for root in roots)
+
+
+def _check_violations(roots, cwd, held, deadline):
+    """What the changeset checks print. They get a base copy only on request."""
+    wants_copy = held.settings.base_copy and _has_checks(roots)
+    base_copy = held.shared_base(deadline) if wants_copy else ""
+    return run_changeset_checks(held.base, roots, cwd, base_copy)
+
+
 def _audit(agent_type, roots, settings, cwd, held):
     changed = held.changed
 
@@ -1538,8 +1550,7 @@ def _audit(agent_type, roots, settings, cwd, held):
     # check scripts is the same skip, so a markdown-only branch does not run
     # fallow.
     watched = _fingerprint_files(changed, settings)[:_FINGERPRINT_CAP]
-    wants_base = any((root / "changeset_checks").is_dir() for root in roots)
-    if not watched and not wants_base:
+    if not watched and not _has_checks(roots):
         clear_python_problem(cwd)
         return SILENT
     fingerprint = changeset_fingerprint(held.watched_diff(watched), watched, cwd) + _check_inputs(
@@ -1555,18 +1566,13 @@ def _audit(agent_type, roots, settings, cwd, held):
 
     # Changeset checks speak for any file type, so they run before the
     # empty-changeset return.
-    deadline = held.budget_started + held.budget
-    base_copy = held.shared_base(deadline) if wants_base else ""
-    violations = run_changeset_checks(held.base, roots, cwd, base_copy)
+    violations = _check_violations(roots, cwd, held, held.budget_started + held.budget)
     return _finish(agent_type, settings, cwd, held, violations)
 
 
 def _report(roots, settings, cwd, held):
     """The hand-run report. No fingerprint, so a second run prints it again."""
-    wants_base = any((root / "changeset_checks").is_dir() for root in roots)
-    deadline = float("inf")
-    base_copy = held.shared_base(deadline) if wants_base else ""
-    violations = run_changeset_checks(held.base, roots, cwd, base_copy)
+    violations = _check_violations(roots, cwd, held, float("inf"))
     return _finish("", settings, cwd, held, violations, who="This branch")
 
 

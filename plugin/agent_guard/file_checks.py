@@ -108,10 +108,10 @@ def run_checks(path, roots, cwd):
 
 def run_changeset_checks(base, roots, cwd, base_copy=""):
     """Conventions only a diff can show. A root's changeset_checks/ holds Python
-    scripts. Each script gets the base revision as argv[1]. argv[2] is the
-    shared base copy, or empty when there is no base. A script treats that
-    copy as read-only. A script that reads only argv[1] works unchanged.
-    Stdout is a finished section when the script has something to say;
+    scripts. Each script gets the base revision as argv[1]. argv[2] is the shared
+    base copy with `base_copy = true`, and empty without it or when the copy fails.
+    A script treats that copy as read-only. A script that reads only argv[1] works
+    unchanged. Stdout is a finished section when the script has something to say;
     silence means nothing found.
 
     The per-call layers cannot stand in for this. A PreToolUse check sees one

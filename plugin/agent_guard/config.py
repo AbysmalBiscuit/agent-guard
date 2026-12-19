@@ -106,6 +106,9 @@ class Settings:
         self.tool_checks = _bool(g("tool_checks"), True)
         self.use_fallow = _bool(g("fallow"), True)
         self.fallow_timeout = _float(g("fallow_timeout"), 45.0)
+        # A full checkout of the base revision is slow and large, so a tree whose
+        # changeset checks read argv[2] asks for it.
+        self.base_copy = _bool(g("base_copy"), False)
         # Findings shown per report, so feedback stays inside working memory.
         self.max_findings = _int(g("max_findings"), 8)
         # Bound on symbols reference-counted per changeset, so a wide diff stays
