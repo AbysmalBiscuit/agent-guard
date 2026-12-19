@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.10](https://github.com/AbysmalBiscuit/agent-guard/compare/v0.1.9...v0.1.10) (2026-12-19)
+
+
+### Features
+
+* **config:** add a switch for the stop audit ([#61](https://github.com/AbysmalBiscuit/agent-guard/issues/61)) ([e824d6e](https://github.com/AbysmalBiscuit/agent-guard/commit/e824d6e483e6c548e8fbe618ce02be47a3e84265))
+
+
+### Bug Fixes
+
+* **changeset:** copy the base tree only when a check asks for it ([#58](https://github.com/AbysmalBiscuit/agent-guard/issues/58)) ([d236ce3](https://github.com/AbysmalBiscuit/agent-guard/commit/d236ce327d57a2220e983e3980b5c7734df5666d))
+
 ## [0.1.9](https://github.com/AbysmalBiscuit/agent-guard/compare/v0.1.8...v0.1.9) (2026-10-22)
 
 
