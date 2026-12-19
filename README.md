@@ -124,6 +124,7 @@ The settings you are most likely to change:
 | `always` | `["tool_checks", "checks"]` | layers that run in trees that have not opted in |
 | `block` | `false` | `true` lets Stop and SubagentStop refuse to finish on findings |
 | `tool_checks` | `true` | `false` is the kill switch when a PreToolUse check starts refusing real work |
+| `changeset` | `true` | `false` turns off the Stop and SubagentStop audit. The other layers and the `audit` command still run |
 | `fallow` | `true` | `false` keeps the Stop hook to per-file checks |
 | `base_copy` | `false` | gives each `changeset_checks/` script a full copy of the base revision in argv[2] |
 | `scope` | `"diff"` | `"file"` reports findings on whole files, not only the branch's lines |

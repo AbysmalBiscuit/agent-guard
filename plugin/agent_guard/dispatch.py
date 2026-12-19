@@ -90,7 +90,7 @@ def decide(payload):
             return SILENT
         return check_file(payload, roots, settings, cwd, layers)
     if event in ("Stop", "SubagentStop"):
-        if "changeset" not in allowed:
+        if "changeset" not in allowed or not settings.changeset:
             return SILENT
         return check_changeset(session, agent_type, roots, settings, cwd)
     return SILENT
