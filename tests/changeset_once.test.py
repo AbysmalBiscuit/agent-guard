@@ -21,6 +21,8 @@ GIT_SHIM = textwrap.dedent(
     """
 )
 
+SHOW_COPY = "import sys\nprint('  notes.md  copy=[' + sys.argv[2] + ']')\n"
+
 CLONE = textwrap.dedent(
     """\
     def duplicated_work(items):
@@ -195,6 +197,7 @@ class ChangesetOnceTests(unittest.TestCase):
                 textwrap.dedent(
                     """\
                     fallow = false
+                    base_copy = true
 
                     [python]
                     pyscn = true
@@ -435,6 +438,68 @@ class ChangesetOnceTests(unittest.TestCase):
         report = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
         self.assertRegex(report, r"argv1 [0-9a-f]{40}")
 
+    def test_a_check_gets_no_base_copy_unless_the_tree_asks(self):
+        """A changeset with no watched file still runs the check, and makes no copy."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / "home").mkdir()
+            init_repo(root)
+            (root / "seed.txt").write_text("seed\n", encoding="utf-8")
+            commit_all(root, "base")
+            (root / "notes.md").write_text("changed\n", encoding="utf-8")
+            enable(root, "fallow = false\n")
+            checks = root / ".agents" / "plugins" / "agent-guard" / "changeset_checks"
+            checks.mkdir()
+            (checks / "show.py").write_text(SHOW_COPY, encoding="utf-8")
+            bindir, log, real = install_git_shim(root)
+            result = stop_hook(root, "no-copy", bindir, log, real)
+            calls = log.read_text(encoding="utf-8").splitlines()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("copy=[]", report)
+        self.assertFalse(any(call.startswith("archive ") for call in calls), calls)
+
+    @requires_pinned("pyscn")
+    def test_pyscn_gets_the_base_tree_when_checks_get_no_copy(self):
+        """pyscn makes the copy for itself. The check still gets none."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / "home").mkdir()
+            init_repo(root)
+            pkg = root / "pkg"
+            pkg.mkdir()
+            (pkg / "__init__.py").write_text("", encoding="utf-8")
+            (pkg / "old_a.py").write_text("from pkg import b\n\nx = 1\n", encoding="utf-8")
+            (pkg / "b.py").write_text("from pkg import old_a\n\ny = 1\n", encoding="utf-8")
+            commit_all(root, "base")
+            (pkg / "c.py").write_text("from pkg import d\n\nx = 2\n", encoding="utf-8")
+            (pkg / "d.py").write_text("from pkg import c\n\ny = 2\n", encoding="utf-8")
+            enable(
+                root,
+                textwrap.dedent(
+                    """\
+                    fallow = false
+
+                    [python]
+                    pyscn = true
+                    """
+                ),
+            )
+            checks = root / ".agents" / "plugins" / "agent-guard" / "changeset_checks"
+            checks.mkdir()
+            (checks / "show.py").write_text(SHOW_COPY, encoding="utf-8")
+            bindir, log, real = install_git_shim(root)
+            result = stop_hook(root, "pyscn-only", bindir, log, real)
+            calls = log.read_text(encoding="utf-8").splitlines()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("pkg.c", report)
+        self.assertIn("copy=[]", report)
+        archives = [call for call in calls if call.startswith("archive ")]
+        self.assertEqual(len(archives), 1, calls)
+
     def test_a_tracked_spaced_path_and_a_non_ascii_path_stay_in_the_report(self):
         """A tracked path with a space, a non-ASCII path, and mnemonicPrefix
         all stay in the one changed-file list."""
@@ -581,7 +646,7 @@ class ChangesetOnceTests(unittest.TestCase):
             (root / "seed.py").write_text("x = 1\n", encoding="utf-8")
             commit_all(root, "base")
             (root / "seed.py").write_text("x = 2\n", encoding="utf-8")
-            enable(root, "fallow = false\n")
+            enable(root, "fallow = false\nbase_copy = true\n")
             checks = root / ".agents" / "plugins" / "agent-guard" / "changeset_checks"
             checks.mkdir()
             (checks / "readme.py").write_text(
@@ -615,7 +680,7 @@ class ChangesetOnceTests(unittest.TestCase):
             (root / "README.md").write_text("base\n", encoding="utf-8")
             commit_all(root, "base")
             (root / "seed.py").write_text("x = 2\n", encoding="utf-8")
-            enable(root, "fallow = false\n")
+            enable(root, "fallow = false\nbase_copy = true\n")
             checks = root / ".agents" / "plugins" / "agent-guard" / "changeset_checks"
             checks.mkdir()
             (checks / "note.py").write_text(

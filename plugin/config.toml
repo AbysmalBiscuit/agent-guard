@@ -65,6 +65,11 @@ tool_checks = true
 fallow = true
 fallow_timeout = 45
 
+# Give each changeset_checks/ script a full copy of the base revision in argv[2].
+# false leaves argv[2] empty, and the scripts still run. The copy is as large as
+# the tree, so set true only where a script reads it.
+base_copy = false
+
 # Findings shown per report, so feedback stays inside working memory.
 max_findings = 8
 

@@ -207,6 +207,39 @@ class AuditCommandTests(unittest.TestCase):
         self.assertEqual(missing_ref.returncode, 3, missing_ref.stderr)
         self.assertIn("does-not-exist", missing_ref.stderr)
 
+    def test_audit_makes_a_base_copy_for_checks_only_on_request(self):
+        """A check gets the base tree in argv[2] only with `base_copy`."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / "home").mkdir()
+            init_repo(root)
+            (root / "seed.txt").write_text("seed\n", encoding="utf-8")
+            commit_all(root, "base")
+            (root / "seed.txt").write_text("changed\n", encoding="utf-8")
+            enable(root, "fallow = false\n")
+            checks = root / ".agents" / "plugins" / "agent-guard" / "changeset_checks"
+            checks.mkdir()
+            (checks / "show.py").write_text(
+                textwrap.dedent(
+                    """\
+                    import pathlib
+                    import sys
+
+                    copy = sys.argv[2]
+                    path = pathlib.Path(copy) / "seed.txt"
+                    seed = path.read_text(encoding="utf-8").strip() if copy else "none"
+                    print(f"  seed.txt  base={seed}")
+                    """
+                ),
+                encoding="utf-8",
+            )
+
+            plain = audit(root, (str(root),))
+            asked = audit(root, (str(root),), {"AGENT_GUARD_BASE_COPY": "true"})
+
+        self.assertIn("base=none", plain.stdout, plain.stderr)
+        self.assertIn("base=seed", asked.stdout, asked.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

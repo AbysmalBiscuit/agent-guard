@@ -1530,6 +1530,17 @@ def _check_inputs(roots):
     return digest.hexdigest()
 
 
+def _has_checks(roots):
+    return any((root / "changeset_checks").is_dir() for root in roots)
+
+
+def _check_violations(roots, cwd, held, deadline):
+    """What the changeset checks print. They get a base copy only on request."""
+    wants_copy = held.settings.base_copy and _has_checks(roots)
+    base_copy = held.shared_base(deadline) if wants_copy else ""
+    return run_changeset_checks(held.base, roots, cwd, base_copy)
+
+
 def _audit(agent_type, roots, settings, cwd, held):
     changed = held.changed
 
@@ -1539,8 +1550,7 @@ def _audit(agent_type, roots, settings, cwd, held):
     # check scripts is the same skip, so a markdown-only branch does not run
     # fallow.
     watched = _fingerprint_files(changed, settings)[:_FINGERPRINT_CAP]
-    wants_base = any((root / "changeset_checks").is_dir() for root in roots)
-    if not watched and not wants_base:
+    if not watched and not _has_checks(roots):
         clear_python_problem(cwd)
         return SILENT
     fingerprint = changeset_fingerprint(held.watched_diff(watched), watched, cwd) + _check_inputs(
@@ -1556,18 +1566,13 @@ def _audit(agent_type, roots, settings, cwd, held):
 
     # Changeset checks speak for any file type, so they run before the
     # empty-changeset return.
-    deadline = held.budget_started + held.budget
-    base_copy = held.shared_base(deadline) if wants_base else ""
-    violations = run_changeset_checks(held.base, roots, cwd, base_copy)
+    violations = _check_violations(roots, cwd, held, held.budget_started + held.budget)
     return _finish(agent_type, settings, cwd, held, violations)
 
 
 def _report(roots, settings, cwd, held):
     """The hand-run report. No fingerprint, so a second run prints it again."""
-    wants_base = any((root / "changeset_checks").is_dir() for root in roots)
-    deadline = float("inf")
-    base_copy = held.shared_base(deadline) if wants_base else ""
-    violations = run_changeset_checks(held.base, roots, cwd, base_copy)
+    violations = _check_violations(roots, cwd, held, float("inf"))
     return _finish("", settings, cwd, held, violations, who="This branch")
 
 

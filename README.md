@@ -125,6 +125,7 @@ The settings you are most likely to change:
 | `block` | `false` | `true` lets Stop and SubagentStop refuse to finish on findings |
 | `tool_checks` | `true` | `false` is the kill switch when a PreToolUse check starts refusing real work |
 | `fallow` | `true` | `false` keeps the Stop hook to per-file checks |
+| `base_copy` | `false` | gives each `changeset_checks/` script a full copy of the base revision in argv[2] |
 | `scope` | `"diff"` | `"file"` reports findings on whole files, not only the branch's lines |
 | `extensions` | most source, config, and markdown files | regex of files the per-file layers check |
 | `ignore_extra` | unset | regex of paths to skip, added to the built-in generated and vendored paths |
@@ -229,7 +230,7 @@ A root holds any of these directories. The hook runs every `*.py` script in them
 | `tool_checks/` | PreToolUse | tool name as the argument, hook payload JSON on stdin | empty stdout is silence; stdout with exit 0 advises; exit 2 asks the human; any other non-zero exit denies |
 | `checks/` | PostToolUse | one file path as the argument | one finding per line, `  <file>:<line>  [<rule-id>] <message>`, with two leading spaces |
 | `rules/` | PostToolUse | ast-grep YAML rules | ast-grep findings |
-| `changeset_checks/` | Stop, SubagentStop | argv[1] is the base revision. argv[2] is the shared base copy, or empty when there is no base. A script treats that copy as read-only. A script that reads only argv[1] works unchanged | a finished report section, or nothing |
+| `changeset_checks/` | Stop, SubagentStop | argv[1] is the base revision. argv[2] is the shared base copy when `base_copy = true`. It is empty without that setting, or when the copy fails. A script treats that copy as read-only. A script that reads only argv[1] works unchanged | a finished report section, or nothing |
 
 The model reads every message, so a message should name what to do instead, not only what went wrong. `checks/` scripts decide for themselves which files they have anything to say about. A root needs its own `sgconfig.yml` only to register a custom ast-grep language.
 
