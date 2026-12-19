@@ -741,6 +741,7 @@ def find_jscpd(changeset, slot):
     if not pattern:
         return AnalysisResult()
     cross = jscpd_cross_formats(suffixes)
+    started = time.monotonic()
     try:
         scratch = ScratchFolder(JSCPD_REPORT)
     except OSError:
@@ -769,7 +770,8 @@ def find_jscpd(changeset, slot):
         argv.extend(["--cross-formats", cross])
     argv.append(".")
     # The tree root keeps an unchanged original visible to a clone of a new file.
-    run_external("jscpd", argv, timeout, cwd)
+    left = max(timeout - (time.monotonic() - started), 1)
+    run_external("jscpd", argv, left, cwd)
     try:
         data = json.loads(report.read_text(encoding="utf-8")) if report.is_file() else None
     except (OSError, ValueError):
