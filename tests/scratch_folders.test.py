@@ -84,7 +84,7 @@ class ScratchFolderTests(unittest.TestCase):
 
     def enable_holding_check(self):
         self.enable(
-            "fallow = false\n",
+            "fallow = false\nbase_copy = true\n",
             HOLDING_CHECK.format(signals=str(self.signals), wait=WAIT_SECONDS),
         )
 
