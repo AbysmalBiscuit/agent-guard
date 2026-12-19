@@ -8,7 +8,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import time
@@ -30,6 +29,7 @@ from .process import (
     run_bytes,
     succeeds,
 )
+from .scratch import BASE_COPY, JSCPD_REPORT, ScratchFolder
 from .tools import pinned_binary
 
 
@@ -742,10 +742,10 @@ def find_jscpd(changeset, slot):
         return AnalysisResult()
     cross = jscpd_cross_formats(suffixes)
     try:
-        STATE_DIR.mkdir(parents=True, exist_ok=True)
-        out_dir = Path(tempfile.mkdtemp(prefix="jscpd-", dir=STATE_DIR))
+        scratch = ScratchFolder(JSCPD_REPORT)
     except OSError:
         return AnalysisResult()
+    out_dir = scratch.path
     report = out_dir / "jscpd-report.json"
     argv = [
         *cmd,
@@ -774,7 +774,7 @@ def find_jscpd(changeset, slot):
         data = json.loads(report.read_text(encoding="utf-8")) if report.is_file() else None
     except (OSError, ValueError):
         data = None
-    shutil.rmtree(out_dir, ignore_errors=True)
+    scratch.close()
     if not data:
         return AnalysisResult()
     return AnalysisResult(
@@ -1264,7 +1264,7 @@ class Changeset:
         self.budget_started = budget_started
         self.budget = budget
         self._files = _split_diff(diff_text, changed)
-        self._base_parent = None
+        self._base_folder = None
         self._base_miss = False
 
     def diff_for(self, rel):
@@ -1283,26 +1283,25 @@ class Changeset:
         """The one base copy, named like the tree, or "" when it did not finish."""
         if self._base_miss:
             return ""
-        if self._base_parent is None:
+        if self._base_folder is None:
             try:
-                STATE_DIR.mkdir(parents=True, exist_ok=True)
-                parent = Path(tempfile.mkdtemp(prefix="changeset-base-", dir=STATE_DIR))
-                dest = parent / self.cwd.name
+                self._base_folder = ScratchFolder(BASE_COPY)
+                dest = self._base_folder.path / self.cwd.name
                 dest.mkdir()
             except OSError:
                 self._base_miss = True
+                self.close()
                 return ""
-            self._base_parent = parent
             if not _extract_base(self.base, self.cwd, dest, deadline):
                 self._base_miss = True
                 self.close()
                 return ""
-        return str(self._base_parent / self.cwd.name)
+        return str(self._base_folder.path / self.cwd.name)
 
     def close(self):
-        if self._base_parent is not None:
-            shutil.rmtree(self._base_parent, ignore_errors=True)
-            self._base_parent = None
+        if self._base_folder is not None:
+            self._base_folder.close()
+            self._base_folder = None
 
 
 def _header_for(rel):
